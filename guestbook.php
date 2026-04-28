@@ -1,48 +1,30 @@
 <?php
+/** @var mysqli $conn */
+require_once 'db.php';
 session_start();
-$filename = 'comments.csv';
-
-// Обробка методу POST: отримання та збереження відгуку
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = isset($_POST['email']) ? $_POST['email'] : '';
-    $name  = isset($_POST['name']) ? $_POST['name'] : '';
-    $text  = isset($_POST['text']) ? $_POST['text'] : '';
-
+    $email = isset($_POST['email']) ? mysqli_real_escape_string($conn, $_POST['email']) : '';
+    $name  = isset($_POST['name']) ? mysqli_real_escape_string($conn, $_POST['name']) : '';
+    $text  = isset($_POST['text']) ? mysqli_real_escape_string($conn, $_POST['text']) : '';
     if (!empty($email) && !empty($name) && !empty($text)) {
-        $comment = [
-                'email' => $email,
-                'name'  => $name,
-                'text'  => $text,
-                'date'  => date('d.m.Y H:i')
-        ];
-
-        // Збереження даних у форматі JSON у файл
-        $jsonString = json_encode($comment);
-        $fileStream = fopen($filename, 'a');
-        if ($fileStream) {
-            fwrite($fileStream, $jsonString . "\n");
-            fclose($fileStream);
+        $date = date('Y-m-d H:i:s');
+        $sql = "INSERT INTO comments (name, email, text, date) VALUES ('$name', '$email', '$text', '$date')";
+        if (mysqli_query($conn, $sql)) {
+            header("Location: guestbook.php");
+            exit;
         }
-
-        header("Location: guestbook.php");
-        exit;
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="uk">
 <?php require_once 'sectionHead.php' ?>
 <body>
-
 <div class="container">
     <?php require_once 'sectionNavbar.php' ?>
     <br>
-
     <div class="card card-primary">
-        <div class="card-header bg-primary text-light">
-            Залишити відгук
-        </div>
+        <div class="card-header bg-primary text-light">Залишити відгук у MySQL</div>
         <div class="card-body">
             <div class="row">
                 <div class="col-sm-6">
@@ -59,39 +41,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <label for="inputText" class="form-label">Повідомлення</label>
                             <textarea name="text" id="inputText" class="form-control" rows="3" required></textarea>
                         </div>
-                        <button type="submit" class="btn btn-primary">Відправити</button>
+                        <button type="submit" class="btn btn-success">Відправити в базу</button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
-
     <br>
-
     <div class="card card-primary">
-        <div class="card-header bg-body-secondary text-dark">
-            Відгуки відвідувачів
-        </div>
+        <div class="card-header bg-body-secondary text-dark">Відгуки з бази даних</div>
         <div class="card-body">
             <div class="row">
                 <div class="col-sm-12">
                     <?php
-                    // Рендеринг коментарів з файлу CSV
-                    if (file_exists($filename)) {
-                        $fileStream = fopen($filename, "r");
-                        while (($jsonString = fgets($fileStream)) !== false) {
-                            $array = json_decode($jsonString, true);
-                            if (empty($array)) continue;
-
+                    $sql = "SELECT * FROM comments ORDER BY date DESC";
+                    $result = mysqli_query($conn, $sql);
+                    if ($result && mysqli_num_rows($result) > 0) {
+                        while($row = mysqli_fetch_assoc($result)) {
                             echo "<div class='border-bottom mb-3 pb-2'>";
-                            echo "<strong>" . htmlspecialchars($array['name']) . "</strong> ";
-                            echo "<small class='text-muted'>" . $array['date'] . "</small><br>";
-                            echo "<span>" . htmlspecialchars($array['text']) . "</span>";
+                            echo "<strong>" . htmlspecialchars($row['name']) . "</strong> ";
+                            echo "<small class='text-muted'>" . $row['date'] . "</small><br>";
+                            echo "<span>" . htmlspecialchars($row['text']) . "</span>";
                             echo "</div>";
                         }
-                        fclose($fileStream);
                     } else {
-                        echo "<p class='text-muted'>Поки що немає жодного відгуку.</p>";
+                        echo "<p class='text-muted'>У базі даних ще немає відгуків.</p>";
                     }
                     ?>
                 </div>
@@ -99,6 +73,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 </div>
-
 </body>
 </html>
